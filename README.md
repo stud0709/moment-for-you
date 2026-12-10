@@ -86,8 +86,8 @@ To publish a release:
 3. Push an annotated tag matching the project version:
 
 ```powershell
-git tag -a v1.1.2 -m "Release v1.1.2"
-git push origin v1.1.2
+git tag -a v1.1.3 -m "Release v1.1.3"
+git push origin v1.1.3
 ```
 
 The tag workflow validates the version, builds the app, runs its checks, packages it, and verifies checksums. Only after those steps succeed does it publish a GitHub release with the executable, ZIP, and checksum file. No personal access token or extra repository secret is required; the release job uses the repository's `GITHUB_TOKEN`.
