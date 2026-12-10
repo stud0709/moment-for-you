@@ -134,7 +134,36 @@ internal static class SelfTests
             schedule.SetAway(AwayReason.LidClosed, false, At(1006));
             Assert(schedule.Paused, "Lid reopening cleared a manual pause.");
         });
-        Test("Lid, display, focus and missed sleep events close every real blocker window", () =>
+        Test("Visible break survives delayed or denied foreground activation", () =>
+        {
+            var guard = new BreakVisibilityGuard();
+            for (int tick = 0; tick <= 240; tick++)
+                Assert(!guard.ShouldDismiss(true, false, At(tick * 0.25)), "Break closed without ever acquiring focus.");
+            Assert(!guard.ShouldDismiss(true, true, At(61)), "Delayed activation closed the break.");
+        });
+        Test("Transient focus loss and switching between break monitors keep the break open", () =>
+        {
+            var guard = new BreakVisibilityGuard();
+            Assert(!guard.ShouldDismiss(true, true, At(0)), "Initial activation dismissed the break.");
+            Assert(!guard.ShouldDismiss(true, false, At(0.25)), "First focus gap dismissed the break.");
+            Assert(!guard.ShouldDismiss(true, false, At(0.75)), "Brief focus gap dismissed the break.");
+            Assert(!guard.ShouldDismiss(true, true, At(1)), "Focus returning dismissed the break.");
+            Assert(!guard.ShouldDismiss(true, true, At(2)), "Another break monitor dismissed the break.");
+            Assert(!guard.ShouldDismiss(true, false, At(2.25)), "Old focus gap was retained.");
+            Assert(!guard.ShouldDismiss(true, false, At(3)), "Focus timeout fired early.");
+            Assert(guard.ShouldDismiss(true, false, At(3.25)), "Sustained switch away did not dismiss.");
+        });
+        Test("Hidden breaks close immediately and new breaks forget previous focus", () =>
+        {
+            var guard = new BreakVisibilityGuard();
+            Assert(guard.ShouldDismiss(false, false, At(0)), "Hidden break was retained before activation.");
+            guard.ShouldDismiss(true, true, At(1));
+            Assert(guard.ShouldDismiss(false, false, At(1.25)), "Hidden or minimized break was retained after activation.");
+            guard.ShouldDismiss(true, false, At(2));
+            guard.Reset();
+            Assert(!guard.ShouldDismiss(true, false, At(20)), "A new break inherited the previous focus state.");
+        });
+        Test("Lid, display, hidden windows and missed sleep events close every real blocker window", () =>
             ((App)Application.Current).VerifyDesktopRecovery());
         Test("Native power notifications decode lid and session display changes", () =>
         {

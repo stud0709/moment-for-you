@@ -17,6 +17,7 @@ public partial class App : Application
 {
     private readonly Stopwatch clock = Stopwatch.StartNew();
     private readonly List<BreakWindow> overlays = new();
+    private readonly BreakVisibilityGuard breakVisibility = new();
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private Settings settings = new();
     private SettingsWindow? settingsWindow;
@@ -131,6 +132,7 @@ public partial class App : Application
         UpdateDesktopState();
         if (Schedule.InBreak || Schedule.Suspended) return;
         settingsWindow?.Hide();
+        breakVisibility.Reset();
         Schedule.StartBreak();
         try { OpenOverlays(); }
         catch { CloseOverlays(); Schedule.FinishBreak(Now); throw; }
@@ -149,6 +151,7 @@ public partial class App : Application
         var screens = Forms.Screen.AllScreens;
         var index = Array.FindIndex(screens, x => x.DeviceName == cursorScreen.DeviceName);
         if (index >= 0 && index < overlays.Count) overlays[index].Activate();
+        CheckBreakVisibility();
     }
 
     public void FinishBreak()
@@ -162,6 +165,7 @@ public partial class App : Application
     {
         foreach (var overlay in overlays.ToArray()) overlay.Dismiss();
         overlays.Clear();
+        breakVisibility.Reset();
     }
 
     private void OnTick(object? sender, EventArgs e)
@@ -202,8 +206,9 @@ public partial class App : Application
     {
         if (!Schedule.InBreak) return;
         var foreground = GetForegroundWindow();
-        if (!overlays.Any(window => window.IsVisible && window.WindowState != WindowState.Minimized &&
-            new WindowInteropHelper(window).Handle == foreground))
+        var visible = overlays.Where(window => window.IsVisible && window.WindowState != WindowState.Minimized).ToArray();
+        if (breakVisibility.ShouldDismiss(visible.Length > 0,
+            foreground != IntPtr.Zero && visible.Any(window => new WindowInteropHelper(window).Handle == foreground), Now))
             FinishBreak();
     }
 
